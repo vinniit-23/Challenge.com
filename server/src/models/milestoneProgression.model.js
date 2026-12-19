@@ -17,11 +17,16 @@ const milestoneProgressionSchema = new Schema(
       ref: "milestones",
       required: true,
     },
+    
+    /** 
+     *  Same logic as questId, I can derive it via milestoneId but there is the thing it will help me to query faster. 
     challengeId: {
       type: Schema.Types.ObjectId,
       ref: ModelEnum.CHALLENGE,
       required: true,
     },
+    */
+
     status: {
       type: String,
       enum: availableMileStoneStatus,

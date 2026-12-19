@@ -1,5 +1,10 @@
 import mongoose, { Schema } from "mongoose";
-import { TypeEnum, availableType } from "../utils/constants.js";
+import {
+  TypeEnum,
+  availableType,
+  Challenge_QuestStatusEnum,
+  availableChallenge_QuestSTatusEnum,
+} from "../utils/constants.js";
 
 const challengeScehma = new Schema(
   {
@@ -8,7 +13,7 @@ const challengeScehma = new Schema(
       trim: true,
       required: true,
     },
-    goal: {
+    description: {
       type: String,
       trim: true,
       required: true,
@@ -18,8 +23,6 @@ const challengeScehma = new Schema(
       ref: "users",
       required: true,
     },
-
-    // i want to implement a logic where entryDate and deadline should not be same
     entryDate: {
       type: Date,
       required: true,
@@ -27,6 +30,14 @@ const challengeScehma = new Schema(
     deadline: {
       type: Date,
       required: true,
+      validate: {
+        validator: function (value) {
+          // 'this' refers to the document being saved
+          //value === deadline
+          return value.getTime() !== this.entryDate.getTime();
+        },
+        message: "Deadline cannot be the same as the entry date.",
+      },
     },
     type: {
       type: String,
@@ -34,14 +45,12 @@ const challengeScehma = new Schema(
       default: TypeEnum.PERSONAL,
       trim: true,
     },
-    isEnded: {
-      type: Boolean,
-      default: false,
+    status: {
+      type: String,
+      enum: availableChallenge_QuestSTatusEnum,
+      default: Challenge_QuestStatusEnum.DRAFT,
+      trim: true,
     },
-    // totalDays: {
-    //   type: Number,
-    // },
-
     quest: {
       type: Schema.Types.ObjectId,
       ref: "quests",

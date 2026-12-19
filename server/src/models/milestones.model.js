@@ -33,7 +33,7 @@ milestoneSchema.pre("validate", function () {
   }
 });
 
-milestoneSchema.index({ challengeId: 1, title: 1 }, { unique: true });
+milestoneSchema.index({ challengeId: 1, titleKey: 1 }, { unique: true });
 
 const milestoneModel = mongoose.model("milestones", milestoneSchema);
 

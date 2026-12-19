@@ -6,15 +6,27 @@
 - user isn't able to complted the challenge:- failed
 - user joined but left the challenge in mid part:- dropped
  */
+
+const Challenge_QuestStatusEnum = {
+  DRAFT: "draft",
+  OPEN: "open",
+  CLOSED: "closed",
+};
+const availableChallenge_QuestSTatusEnum = Object.values(
+  Challenge_QuestStatusEnum,
+);
+
+// tells status of the challenge and quest as per user perspective
 const StatusEnum = {
   COMPLETED: "completed",
   PENDING: "pending",
   PROGRESS: "progress",
   DROPPED: "dropped",
-  FAILED:"failed "
+  FAILED: "failed",
 };
 const availableStatus = Object.values(StatusEnum);
 
+// tells about milestone status for user
 const MileStoneStatusEnum = {
   COMPLETED: "completed",
   PENDING: "pending",
@@ -23,45 +35,40 @@ const MileStoneStatusEnum = {
 };
 const availableMileStoneStatus = Object.values(MileStoneStatusEnum);
 
+// tells about the type of the challenge and quest
 const TypeEnum = {
-  PRIVATE: "private",
-  PUBLIC: "public",
-  PERSONAL: "personal",
-  INVITED: "invited",
+  PRIVATE: "private", // consists personal, invited
+  PUBLIC: "public", // consists public
 };
-
 const availableType = Object.values(TypeEnum);
 
-const StreakTypeEnum = {
-  GLOBAL: "global",
-  CHALLENGESPECIFIC: "challengeSpecific",
-  // CATEGORYEXTENSIBLE: "categoryExtensible",
-};
-
-const availableStreakType = Object.values(StreakTypeEnum);
-
-const ModelEnum = {
-  QUESTS: "quests",
-  CHALLENGE: "challenges",
-};
-
-const availableModelType = Object.values(ModelEnum);
-
+// tells about the invitation status
 const InvitationEnum = {
   PENDING: "pending",
   ACCEPTED: "accepted",
   REJECTED: "rejected",
 };
-
 const availableInvitationType = Object.values(InvitationEnum);
 
-const ProofStatusEnum = {
-  PENDING: "pending",
-  ACCEPTED: "accepted",
-  REJECTED: "rejected",
-};
+// const StreakTypeEnum = {
+//   GLOBAL: "global",
+//   CHALLENGESPECIFIC: "challengeSpecific",
+//   // CATEGORYEXTENSIBLE: "categoryExtensible",
+// };
+// const availableStreakType = Object.values(StreakTypeEnum);
 
-const availableProofStatusType = Object.values(ProofStatusEnum);
+// const ModelEnum = {
+//   QUESTS: "quests",
+//   CHALLENGE: "challenges",
+// };
+// const availableModelType = Object.values(ModelEnum);
+
+// const ProofStatusEnum = {
+//   PENDING: "pending",
+//   ACCEPTED: "accepted",
+//   REJECTED: "rejected",
+// };
+// const availableProofStatusType = Object.values(ProofStatusEnum);
 
 // const QuestTypeEnum = {
 //   PRIVATE: "private",
@@ -80,6 +87,8 @@ const availableProofStatusType = Object.values(ProofStatusEnum);
 // const availableQuestStatus = Object.values(QuestStatusEnum);
 
 export {
+  Challenge_QuestStatusEnum,
+  availableChallenge_QuestSTatusEnum,
   StatusEnum,
   TypeEnum,
   availableStatus,
