@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import { TypeEnum, availableType } from "../utils/constants.js";
+import { TypeEnum, availableType,Challenge_QuestStatusEnum,availableChallenge_QuestSTatusEnum } from "../utils/constants.js";
 
 const questSchmea = new Schema(
   {
@@ -36,7 +36,7 @@ const questSchmea = new Schema(
     type: {
       type: String,
       enum: availableType,
-      default: TypeEnum.PERSONAL,
+      default: TypeEnum.PUBLIC,
       trim: true,
     },
     status: {

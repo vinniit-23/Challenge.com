@@ -3,8 +3,8 @@ import ApiError from "../utils/api-error.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import mongoose from "mongoose";
 import questModel from "../models/quests.model.js";
-import challengeModel from "../models/challenges.model.js";
-import { ModelEnum, TypeEnum } from "../utils/constants.js";
+import { TypeEnum, Challenge_QuestStatusEnum } from "../utils/constants.js";
+import questParticipationModel from "../models/questParticipations.model.js";
 
 const createQuest = asyncHandler(async (req, res) => {
   const {
@@ -12,9 +12,8 @@ const createQuest = asyncHandler(async (req, res) => {
     description,
     entryDate = Date.now(),
     endingDate,
-    type = TypeEnum.PERSONAL,
-    notCountOnGlobalStreak = false,
-    trackQuestSpecificStreak = false,
+    type = TypeEnum.PUBLIC,
+    Status = Challenge_QuestStatusEnum.DRAFT,
   } = req.body;
 
   if (!title || !description || !endingDate || !entryDate) {
@@ -26,9 +25,8 @@ const createQuest = asyncHandler(async (req, res) => {
     entryDate,
     endingDate,
     type,
+    status: Status,
     createdBy: new mongoose.Types.ObjectId(req.user._id),
-    notCountOnGlobalStreak,
-    trackQuestSpecificStreak,
   });
 
   if (!quest) {
@@ -60,6 +58,7 @@ const getAllQuests = asyncHandler(async (req, res) => {
     .status(200)
     .json(new ApiResponse(200, quests, "quests fetched successfully"));
 });
+
 const getQuestById = asyncHandler(async (req, res) => {
   const { questId } = req.params;
 
@@ -67,7 +66,7 @@ const getQuestById = asyncHandler(async (req, res) => {
     throw new ApiError(400, "quest Id is missing from the params");
   }
 
-  console.log(questId);
+  // console.log(questId);
 
   const quest = await questModel.aggregate([
     {
@@ -77,19 +76,19 @@ const getQuestById = asyncHandler(async (req, res) => {
     },
     {
       $lookup: {
-        from: ModelEnum.CHALLENGE,
+        from: "challenges",
         foreignField: "quest",
         localField: "_id",
         as: "challenges",
       },
     },
-    {
-      $addFields: {
-        challenges: {
-          $arrayElemAt: ["challenges", 0],
-        },
-      },
-    },
+    // {
+    //   $addFields: {
+    //     challenges: {
+    //       $arrayElemAt: ["challenges", 0],
+    //     },
+    //   },
+    // },
   ]);
 
   if (!quest) {
@@ -108,7 +107,7 @@ const updateQuest = asyncHandler(async (req, res) => {
     throw new ApiError(400, "quest Id is missing");
   }
 
-  const { title, description, endingDate, type } = req.body;
+  const { title, description, endingDate, type, Status } = req.body;
 
   const quest = await questModel.findById(questId);
 
@@ -128,6 +127,7 @@ const updateQuest = asyncHandler(async (req, res) => {
         description: description,
         endingDate: endingDate,
         type: type,
+        status: Status,
       },
     },
   );
@@ -163,27 +163,27 @@ const deleteQuest = asyncHandler(async (req, res) => {
     .json(new ApiResponse(200, deletedQuest, "quest deleted successfully"));
 });
 
-const completeQuest = asyncHandler(async (req, res) => {
+const closeQuest = asyncHandler(async (req, res) => {
   const { questId } = req.params;
 
   if (!questId) {
     throw new ApiError(404, "Quest Id is required");
   }
 
-   const quest = await questModel.findById(questId);
+  const quest = await questModel.findById(questId);
 
-   if (!quest) {
-     throw new ApiError(404, "quest not found");
-   }
+  if (!quest) {
+    throw new ApiError(404, "quest not found");
+  }
 
-   if (quest.createdBy?.toString() !== req.user?._id.toString()) {
-     throw new ApiError(403, "You cannot complete this quest");
-   }
+  if (quest.createdBy?.toString() !== req.user?._id.toString()) {
+    throw new ApiError(403, "You cannot complete this quest");
+  }
 
   const completeQuest = await questModel.findByIdAndUpdate(
     new mongoose.Types.ObjectId(questId),
     {
-      isEnded: true,
+      status: Challenge_QuestStatusEnum.CLOSED,
     },
     { new: true },
   );
@@ -219,60 +219,7 @@ const getUserCreatedQuests = asyncHandler(async (req, res) => {
       ),
     );
 });
-// get those where user joined, includes its own created quest
-const getUserJoinedQuests = asyncHandler(async (req, res) => {
-  const userId = req.user?._id;
 
-  if (!userId) {
-    throw new ApiError(401, "Unauthourised error");
-  }
-
-  const userJoinedQuests = await participationModel.find({
-    onModel: ModelEnum.QUESTS,
-    user: new mongoose.Types.ObjectId(userId),
-  });
-
-  if (!userJoinedQuests) {
-    throw new ApiError(404, "quests not found");
-  }
-
-  return res
-    .status(200)
-    .json(
-      new ApiResponse(
-        200,
-        { quests: userJoinedQuests },
-        "quests fecthed successfully",
-      ),
-    );
-});
-// Get all completed quests by user
-const getUserCompletedQuests = asyncHandler(async (req, res) => {
-  const userId = req.user?._id;
-
-  if (!userId) {
-    throw new ApiError(401, "Unauthourised error");
-  }
-
-  const userCompletedQuests = await participationModel.find({
-    onModel: ModelEnum.QUESTS,
-    status: StatusEnum.COMPLETED,
-  });
-
-  if (!userCompletedQuests) {
-    throw new ApiError(404, "Quests not found");
-  }
-
-  return res
-    .status(200)
-    .json(
-      new ApiResponse(
-        200,
-        { Quests: userCompletedQuests },
-        "Quests fecthed successfully",
-      ),
-    );
-});
 // get all quest of users, which he created and joined
 const getUserQuests = asyncHandler(async (req, res) => {
   const userId = req.user?._id;
@@ -286,27 +233,22 @@ const getUserQuests = asyncHandler(async (req, res) => {
   //   user: new mongoose.Types.ObjectId(userId),
   // });
 
-  let userJoinedQuests = await participationModel.aggregate([
+  let userJoinedQuests = await questParticipationModel.aggregate([
     {
       $match: {
-        onModel: ModelEnum.QUESTS,
         user: new mongoose.Types.ObjectId(userId),
       },
     },
     {
       $lookup: {
-        from: ModelEnum.QUESTS,
+        from: "quests",
         foreignField: "_id",
-        localField: "modelId",
+        localField: "questId",
         as: "quests",
       },
     },
     {
-      $project: {
-        quests: {
-          _id: 1,
-        },
-      },
+      $replaceRoot: { newRoot: "$quests" },
     },
   ]);
 
@@ -341,9 +283,7 @@ export {
   getQuestById,
   updateQuest,
   deleteQuest,
-  completeQuest,
-  getUserCompletedQuests,
+  closeQuest,
   getUserCreatedQuests,
-  getUserJoinedQuests,
   getUserQuests,
 };

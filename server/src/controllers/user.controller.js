@@ -8,7 +8,9 @@ const updateProfile = asyncHandler(async (req, res) => {});
 const deleteAccount = asyncHandler(async (req, res) => {});
 // changes,updates only avatar
 const updateUserAvatar = asyncHandler(async (req, res) => {});
-const getUserByUsername = asyncHandler(async (req, res) => {});
+const getUserByUsername = asyncHandler(async (req, res) => { });
+
+
 
 export {
   getProfile,

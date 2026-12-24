@@ -2,27 +2,28 @@ import ApiResponse from "../utils/api-response.js";
 import ApiError from "../utils/api-error.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import challengeModel from "../models/challenges.model.js";
-import milestoneModel from "../models/milestones.model.js";
-import participationModel from "../models/participations.model.js";
+import challengeParticipationModel from "../models/challengeParticipations.model.js";
 import questModel from "../models/quests.model.js";
 import mongoose from "mongoose";
-import { TypeEnum, ModelEnum, StatusEnum } from "../utils/constants.js";
+import { TypeEnum, Challenge_QuestStatusEnum } from "../utils/constants.js";
 
 // here is one problem i haven't defined any routes which lets quests to create challenge, it will create problems
+
 const createChallenge = asyncHandler(async (req, res) => {
   const {
     title,
-    goal,
-    entryDate = Date.now(),
+    description,
+    entryDate,
     deadline,
-    type = TypeEnum.PERSONAL,
+    type = TypeEnum.PUBLIC,
     questId,
+    Status = Challenge_QuestStatusEnum.DRAFT,
   } = req.body;
 
-  if (!title || !goal || !deadline || !entryDate) {
+  if (!title || !description || !deadline || !entryDate) {
     throw new ApiError(
       400,
-      "title, goal, entryDate, deadline,type is required",
+      "title, description, entryDate, deadline,type is required",
     );
   }
 
@@ -41,12 +42,13 @@ const createChallenge = asyncHandler(async (req, res) => {
 
   const challenge = await challengeModel.create({
     title,
-    goal,
+    description,
     entryDate,
     deadline,
     type,
+    status: Status,
     createdBy: req.user?._id,
-    quest: quest,
+    quest: quest._id,
   });
 
   if (!challenge) {
@@ -67,7 +69,7 @@ const getAllChallenges = asyncHandler(async (req, res) => {
     type: TypeEnum.PUBLIC,
   });
 
-  console.log("challenges: ", challenges);
+  // console.log("challenges: ", challenges);
 
   if (!challenges) {
     throw new ApiError(
@@ -89,7 +91,7 @@ const updateChallenge = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Challenge Id is missing");
   }
 
-  const { title, goal, deadline, type } = req.body;
+  const { title, description, deadline, type } = req.body;
 
   const challenge = await challengeModel.findById(challengeId);
 
@@ -106,7 +108,7 @@ const updateChallenge = asyncHandler(async (req, res) => {
     {
       $set: {
         title: title,
-        goal: goal,
+        description: description,
         deadline: deadline,
         type: type,
       },
@@ -145,7 +147,7 @@ const deleteChallenge = asyncHandler(async (req, res) => {
   return res
     .status(204)
     .json(
-      new ApiResponse(204, deleteChallenge, "Challenge deleted successfully"),
+      new ApiResponse(204, deletedChallenge, "Challenge deleted successfully"),
     );
 });
 
@@ -172,13 +174,6 @@ const getChallengeById = asyncHandler(async (req, res) => {
         as: "milestones",
       },
     },
-    // {
-    //   $addFields: {
-    //     milestones: {
-    //       $arrayElemAt: ["$milestones", 0],
-    //     },
-    //   },
-    // },
   ]);
 
   console.log("challenge: ", challenge);
@@ -218,60 +213,6 @@ const getUserCreatedChallenges = asyncHandler(async (req, res) => {
     );
 });
 
-const getUserJoinedChallenges = asyncHandler(async (req, res) => {
-  const userId = req.user?._id;
-
-  if (!userId) {
-    throw new ApiError(401, "Unauthourised error");
-  }
-
-  const userJoinedChallenges = await participationModel.find({
-    onModel: ModelEnum.CHALLENGE,
-    user: new mongoose.Types.ObjectId(userId),
-  });
-
-  if (!userJoinedChallenges) {
-    throw new ApiError(404, "Challenges not found");
-  }
-
-  return res
-    .status(200)
-    .json(
-      new ApiResponse(
-        200,
-        { challenges: userJoinedChallenges },
-        "challenges fecthed successfully",
-      ),
-    );
-});
-
-const getUserCompletedChallenges = asyncHandler(async (req, res) => {
-  const userId = req.user?._id;
-
-  if (!userId) {
-    throw new ApiError(401, "Unauthourised error");
-  }
-
-  const userCompletedChallenges = await participationModel.find({
-    onModel: ModelEnum.CHALLENGE,
-    status: StatusEnum.COMPLETED,
-  });
-
-  if (!userCompletedChallenges) {
-    throw new ApiError(404, "Challenges not found");
-  }
-
-  return res
-    .status(200)
-    .json(
-      new ApiResponse(
-        200,
-        { challenges: userCompletedChallenges },
-        "challenges fecthed successfully",
-      ),
-    );
-});
-
 // i will see how i can implement this function, as it required some brain storming, like how i will getting user challenge as i want challenges where all user challenges includes its personal, private and public one more thing how i will be writing the query as i have user joined challenge in partcipations and user created challenge in challenges, one way is userjoinedchallenge + usercreatedchallenge = userchallenges. i am going to implement this.
 const getUserChallenges = asyncHandler(async (req, res) => {
   const userId = req.user?._id;
@@ -284,28 +225,26 @@ const getUserChallenges = asyncHandler(async (req, res) => {
   //   onModel: ModelEnum.CHALLENGE,
   //   user: new mongoose.Types.ObjectId(userId),
   // });
+  // let userJoinChallenges = await challengeModel.find({
+  //   _id: { $in: JoinedChallenges },
+  // });
 
-  let userJoinedChallenges = await participationModel.aggregate([
+  let userJoinedChallenges = await challengeParticipationModel.aggregate([
     {
       $match: {
-        onModel: ModelEnum.CHALLENGE,
         user: new mongoose.Types.ObjectId(userId),
       },
     },
     {
       $lookup: {
-        from: ModelEnum.CHALLENGE,
+        from: "challenges",
         foreignField: "_id",
-        localField: "modelId",
+        localField: "challengeId",
         as: "challenges",
       },
     },
     {
-      $project: {
-        challenges: {
-          _id: 1,
-        },
-      },
+      $replaceRoot: { newRoot: "$challenges" },
     },
   ]);
 
@@ -336,7 +275,7 @@ const getUserChallenges = asyncHandler(async (req, res) => {
 
 // same thing happend to this, the question is that how i will be completing the challenge whether time is over or the creator will complete the challenge
 //  for this time complete challenge will be work as i will be checking in the frontend whether current time is equal to the deadline if it is yes then trigger complete challenge api. so this means when frontend call this api then i have to update challenge doecument and set iscomplete true.
-const completeChallenge = asyncHandler(async (req, res) => {
+const closeChallenge = asyncHandler(async (req, res) => {
   const { challengeId } = req.params;
 
   if (!challengeId) {
@@ -360,7 +299,7 @@ const completeChallenge = asyncHandler(async (req, res) => {
   const challengeComplete = await challengeModel.findByIdAndUpdate(
     new mongoose.Types.ObjectId(challengeId),
     {
-      isEnded: true,
+      status: Challenge_QuestStatusEnum.CLOSED,
     },
     { new: true },
   );
@@ -379,8 +318,6 @@ export {
   updateChallenge,
   deleteChallenge,
   getUserCreatedChallenges,
-  getUserJoinedChallenges,
-  getUserCompletedChallenges,
   getUserChallenges,
-  completeChallenge,
+  closeChallenge,
 };

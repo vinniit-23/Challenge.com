@@ -42,7 +42,7 @@ const challengeScehma = new Schema(
     type: {
       type: String,
       enum: availableType,
-      default: TypeEnum.PERSONAL,
+      default: TypeEnum.PUBLIC,
       trim: true,
     },
     status: {

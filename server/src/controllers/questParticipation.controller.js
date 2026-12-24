@@ -110,4 +110,64 @@ const dropQuestParticipantion = asyncHandler(async (req, res) => {
     );
 });
 
-export { createQuestParticipation, dropQuestParticipantion };
+// get those where user joined, includes its own created quest
+const getUserJoinedQuests = asyncHandler(async (req, res) => {
+  const userId = req.user?._id;
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthourised error");
+  }
+
+  const userJoinedQuests = await participationModel.find({
+    onModel: ModelEnum.QUESTS,
+    user: new mongoose.Types.ObjectId(userId),
+  });
+
+  if (!userJoinedQuests) {
+    throw new ApiError(404, "quests not found");
+  }
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        { quests: userJoinedQuests },
+        "quests fecthed successfully",
+      ),
+    );
+});
+// Get all completed quests by user
+const getUserCompletedQuests = asyncHandler(async (req, res) => {
+  const userId = req.user?._id;
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthourised error");
+  }
+
+  const userCompletedQuests = await participationModel.find({
+    onModel: ModelEnum.QUESTS,
+    status: StatusEnum.COMPLETED,
+  });
+
+  if (!userCompletedQuests) {
+    throw new ApiError(404, "Quests not found");
+  }
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        { Quests: userCompletedQuests },
+        "Quests fecthed successfully",
+      ),
+    );
+});
+
+export {
+  createQuestParticipation,
+  dropQuestParticipantion,
+  getUserJoinedQuests,
+  getUserCompletedQuests,
+};

@@ -1,7 +1,7 @@
 import ApiResponse from "../utils/api-response.js";
 import ApiError from "../utils/api-error.js";
 import asyncHandler from "../utils/asyncHandler.js";
-import participationModel from "../models/participations.model.js";
+import challengeParticipationModel from "../models/challengeParticipations.model.js"
 import mongoose from "mongoose";
 import { StatusEnum, InvitationEnum } from "../utils/constants.js";
 
@@ -10,8 +10,8 @@ import { StatusEnum, InvitationEnum } from "../utils/constants.js";
 
 /**
  * Scenario:- Suppose there is a quest which have 3,4 challenges so for that quest there is quest participation document which have _id now as those challenges are part of quest so those challenges participation should have the same _id as quest participation has. which means the quest challenge should have _id:questParticipation.
- * 
- * now this can be achive while checking is we are getting quest id from the frontend  
+ *
+ * now this can be achive while checking is we are getting quest id from the frontend
  */
 const createParticipation = asyncHandler(async (req, res) => {
   const {
@@ -106,11 +106,10 @@ const getParticipationById = asyncHandler(async (req, res) => {
     );
 });
 
-// const acceptInvitation = asyncHandler(async (req, res) => {});
-// const rejectInvitation = asyncHandler(async (req, res) => { });
+
 
 // mostly this will be cancel the participation
-/** 
+/**
 const failedParticipation = asyncHandler(async (req, res) => {
   const { modelId } = req.params;
   const { onModel } = req.body;
@@ -129,13 +128,13 @@ const failedParticipation = asyncHandler(async (req, res) => {
     throw new ApiError(404, "participant not found");
   }
   /**
-   * 
-   * Here i will be checking if all the milestone are completed or not? 
-   * 
+   *
+   * Here i will be checking if all the milestone are completed or not?
+   *
  *   if (!isAllMilestone) {
     throw new ApiError(404, "participant has not completed all the milestone or challenge in the challenge and quest respectfully");
   }
- 
+
 
   const updateStatusToFailed = await participationModel.findOneAndUpdate(
     {
@@ -184,13 +183,13 @@ const completeParticipation = asyncHandler(async (req, res) => {
     throw new ApiError(404, "participant not found");
   }
   /**
-   * 
-   * Here i will be checking if all the milestone are completed or not? 
-   * 
+   *
+   * Here i will be checking if all the milestone are completed or not?
+   *
  *   if (!isAllMilestone) {
     throw new ApiError(404, "participant has not completed all the milestone or challenge in the challenge and quest respectfully");
   }
- 
+
 
   const updateStatusToCompleted = await participationModel.findOneAndUpdate(
     {
@@ -231,7 +230,7 @@ const removeParticipation = asyncHandler(async (req, res) => {});
 // update status of the participation,
 /**
  * When User will complete anyone mileStone then its status will be changed to the progress
- 
+
 const progressUpdationPartcipation = asyncHandler(async (req, res) => {
   const { modelId } = req.params;
   const { onModel } = req.body;
@@ -327,15 +326,66 @@ const dropParticipantion = asyncHandler(async (req, res) => {
     );
 });
 
+const getUserJoinedChallenges = asyncHandler(async (req, res) => {
+  const userId = req.user?._id;
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthourised error");
+  }
+
+  const userJoinedChallenges = await challengeParticipationModel.find({
+    user: new mongoose.Types.ObjectId(userId),
+  });
+
+  if (!userJoinedChallenges) {
+    throw new ApiError(404, "Challenges not found");
+  }
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        { challenges: userJoinedChallenges },
+        "challenges fecthed successfully",
+      ),
+    );
+});
+
+const getUserCompletedChallenges = asyncHandler(async (req, res) => {
+  const userId = req.user?._id;
+
+  if (!userId) {
+    throw new ApiError(401, "Unauthourised error");
+  }
+
+  const userCompletedChallenges = await challengeParticipationModel.find({
+    user: new mongoose.Types.ObjectId(userId),
+    status: StatusEnum.COMPLETED,
+  });
+
+  if (!userCompletedChallenges) {
+    throw new ApiError(404, "Challenges not found");
+  }
+
+  return res
+    .status(200)
+    .json(
+      new ApiResponse(
+        200,
+        { challenges: userCompletedChallenges },
+        "challenges fecthed successfully",
+      ),
+    );
+});
+
 export {
   createParticipation,
-  getMyParticipations,
   getParticipationById,
-  acceptInvitation,
-  rejectInvitation,
   failedParticipation,
-  completeParticipation,
   getParticipants,
   dropParticipantion,
   progressUpdationPartcipation,
+  getUserJoinedChallenges,
+  getUserCompletedChallenges
 };
