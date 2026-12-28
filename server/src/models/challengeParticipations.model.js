@@ -1,8 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import {
-  StatusEnum,
-  availableStatus,
-} from "../utils/constants.js";
+import { StatusEnum, availableStatus } from "../utils/constants.js";
 
 const challengeParticipationSchema = new Schema(
   {
@@ -13,8 +10,8 @@ const challengeParticipationSchema = new Schema(
     },
 
     /**
-    *  this status will be used for the challenge and quest to check whether the user has completed the challenge or not, and if he has completed then it will be marked as completed and if he has not completed then it will be marked as pending
-    */
+     *  this status will be used for the challenge and quest to check whether the user has completed the challenge or not, and if he has completed then it will be marked as completed and if he has not completed then it will be marked as pending
+     */
     status: {
       type: String,
       enum: availableStatus,
@@ -27,6 +24,10 @@ const challengeParticipationSchema = new Schema(
       ref: "users",
       required: true,
     },
+
+    totalMilestones: { type: Number, default: 0 },
+    
+    completedMilestones: { type: Number, default: 0 },
 
     joinedAt: { type: Date },
 
@@ -41,12 +42,15 @@ const challengeParticipationSchema = new Schema(
       default: null,
       },
      */
-
-
   },
   {
     timestamps: true,
   },
+);
+
+challengeParticipationSchema.index(
+  { challengeId: 1, user: 1 },
+  { unique: true },
 );
 
 const challengeParticipationModel = mongoose.model(

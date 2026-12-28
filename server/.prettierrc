@@ -1,0 +1,12 @@
+{
+  "arrowParens": "always",
+  "tabWidth": 2,
+  "semi": true,
+  "jsxSingleQuote": false,
+  "trailingComma": "all",
+  "bracketSpacing": true,
+  "objectWrap": "preserve",
+  "bracketSameLine": false,
+  "singleQuote": false,
+  "useTabs": false
+}

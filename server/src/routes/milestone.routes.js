@@ -47,5 +47,4 @@ router
   .get(verifyJWT, getUserCompletedMilestone);
 router.route("/user/milestones").get(verifyJWT, getUsersAllMilestone);
 
-
 export default router;

@@ -1,67 +1,172 @@
-//copy participation model
-
 import ApiResponse from "../utils/api-response.js";
 import ApiError from "../utils/api-error.js";
 import asyncHandler from "../utils/asyncHandler.js";
-
+import milestoneModel from "../models/milestones.model.js";
 import mongoose from "mongoose";
-import { StatusEnum, InvitationEnum } from "../utils/constants.js";
+import challengeParticipationModel from "../models/challengeParticipations.model.js";
+import { StatusEnum, MileStoneStatusEnum } from "../utils/constants.js";
 import questParticipationModel from "../models/questParticipations.model.js";
-import {
-  createQuestChallengeParticipation,
-  dropQuestChallengeParticipation,
-} from "../services/quest.services.js";
+import challengeModel from "../models/challenges.model.js";
+import milestoneProgressionsModel from "../models/milestoneProgression.model.js";
+import questModel from "../models/quests.model.js";
 
-const createQuestParticipation = asyncHandler(async (req, res) => {
-  const {
-    status = StatusEnum.PENDING,
-    invitedBy,
-    invitationStatus = InvitationEnum.ACCEPTED,
-    joinedAt,
-  } = req.body;
+const createQuestParticipation = async (req, res) => {
+  const session = await mongoose.startSession();
 
   const { questId } = req.params;
+  const userId = req.user?._id;
 
-  const userId = req.user._id;
+  try {
+    const quest = await questModel.findById(
+      new mongoose.Types.ObjectId(questId),
+    );
+    if (!quest) {
+      throw new ApiError(404, "quest not found");
+    }
 
-  const questParticipant = await questParticipationModel.findOne({
-    questId: questId,
-    user: new mongoose.Types.ObjectId(userId),
-  });
+    const questParticipation = await questParticipationModel.findOne({
+      questId: quest?._id,
+      user: new mongoose.Types.ObjectId(userId),
+    });
+    if (questParticipation) {
+      throw new ApiError(403, "user is already participant of the quests");
+    }
 
-  if (questParticipant) {
-    throw new ApiError(400, "User is already joined");
+    const challenges = await challengeModel.distinct("_id", {
+      quest: quest?._id,
+    });
+    if (challenges.length === 0) {
+      throw new ApiError(404, "Challenges not found");
+    }
+    const challengeParticipationDocumentToInsert = challenges.map((id) => {
+      return {
+        challengeId: new mongoose.Types.ObjectId(id),
+        status: StatusEnum.PENDING,
+        joinedAt: new Date(),
+        user: new mongoose.Types.ObjectId(userId),
+      };
+    });
+
+    const milestones = await milestoneModel.find({
+      challengeId: { $in: challenges },
+    });
+
+    if (milestones.length === 0) {
+      throw new ApiError(404, "milestones not found");
+    }
+
+    const result = await session.withTransaction(async () => {
+      const [questParticipation] = await questParticipationModel.create(
+        [
+          {
+            questId: new mongoose.Types.ObjectId(questId),
+            user: new mongoose.Types.ObjectId(userId),
+            status: StatusEnum.PENDING,
+            joinedAt: new Date(),
+          },
+        ],
+        { session },
+      );
+
+      /** const challengeParticipation = await promise.all(
+
+        *this will return array of promises. eg [promise1, promise2, promise3]
+        *now await works on promise not on array.
+        *so challengeParticipation will store [promise1, promise2, promise3]. as await will not work
+        *that's why we are using promise.all it will convert array of promise [promise1, promise2, promise3] into single promise.
+        *now our await will work as it gets promise.
+        *lesson await only works on promise. (it waits till promise resolves) and for working with array of promises ([promise1, promise2, promise3]) use promise.all
+        * Promise.all() -> Wait for every operation to resolve.
+
+
+
+
+        challenges.map(async (id) => {
+          return await challengeParticipationModel.create(
+            [
+              {
+                challengeId: new mongoose.Types.ObjectId(id),
+                status: StatusEnum.PENDING,
+                joinedAt: new Date(),
+                user: new mongoose.Types.ObjectId(userId),
+              },
+            ],
+            { session },
+          );
+        }),
+      );
+    */
+
+      const challengeParticipation =
+        await challengeParticipationModel.insertMany(
+          challengeParticipationDocumentToInsert,
+          { session },
+        );
+
+      const milestoneProgressionDocumentToInsert = milestones.map(
+        (milestone) => {
+          return {
+            participationId: challengeParticipation.find(
+              (participation) =>
+                participation?.challengeId.toString() ===
+                milestone.challengeId.toString(),
+            )?._id,
+            status: MileStoneStatusEnum.PENDING,
+            milestoneId: milestone?._id,
+          };
+        },
+      );
+
+      /**  const milestoneParticipation = await promise.all(
+     * milestones.map(async (milestone) => {
+        return await milestoneProgressionsModel.create(
+          [
+            {
+              participationId: challengeParticipation.find(
+                (participation) =>
+                  participation?.challengeId.toString() ===
+                  milestone.challengeId.toString(),
+              )?._id,
+              milestoneId: milestone?._id,
+              status: StatusEnum.PENDING,
+            },
+          ],
+          { session },
+        );
+      })); 
+      */
+
+      const milestoneParticipation =
+        await milestoneProgressionsModel.insertMany(
+          milestoneProgressionDocumentToInsert,
+          { session },
+        );
+
+      return {
+        questParticipation,
+        challengeParticipation,
+        milestoneParticipation,
+      };
+    });
+
+    return res
+      .status(201)
+      .json(new ApiResponse(201, result, "user joined successfully"));
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+
+    console.error(error);
+
+    throw new ApiError(
+      500,
+      `Failed to create related documents, all rolled back: ${error.message}`,
+    );
+  } finally {
+    await session.endSession();
   }
-
-  const questParticipation = await questParticipationModel.create({
-    questId: questId,
-    user: new mongoose.Types.ObjectId(userId),
-    status: status,
-    invitedBy: invitedBy,
-    invitationStatus: invitationStatus,
-    joinedAt: joinedAt,
-  });
-
-  if (!questParticipation) {
-    throw new ApiError(400, "user is not able to join");
-  }
-
-  // const questParticipationId = questParticipation._id;
-
-  await createQuestChallengeParticipation(
-    questId,
-    joinedAt,
-    invitedBy,
-    invitationStatus,
-    status,
-    userId,
-    //questParticipationId,
-  );
-
-  return res
-    .status(201)
-    .json(new ApiResponse(201, questParticipation, "user joined successfully"));
-});
+};
 
 const dropQuestParticipantion = asyncHandler(async (req, res) => {
   const { questId } = req.params;
@@ -137,6 +242,7 @@ const getUserJoinedQuests = asyncHandler(async (req, res) => {
       ),
     );
 });
+
 // Get all completed quests by user
 const getUserCompletedQuests = asyncHandler(async (req, res) => {
   const userId = req.user?._id;

@@ -5,7 +5,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 const createBattle = asyncHandler(async (req, res) => {});
 const updateBattle = asyncHandler(async (req, res) => {});
 // get public batteles
-const getBattles = asyncHandler(async (req, res) => { });
+const getBattles = asyncHandler(async (req, res) => {});
 // get battleById
 const getBattleById = asyncHandler(async (req, res) => {});
 const deleteBattle = asyncHandler(async (req, res) => {});
@@ -18,11 +18,9 @@ const getUserBattle = asyncHandler(async (req, res) => {});
 // All completed battles
 const completebattle = asyncHandler(async (req, res) => {});
 // All battles where user won
-const getUserWonbattles = asyncHandler(async (req, res) => { });
+const getUserWonbattles = asyncHandler(async (req, res) => {});
 // i am not sure about this controller, i will see this later
-const startBattle = asyncHandler(async (req, res) => { });
-
-
+const startBattle = asyncHandler(async (req, res) => {});
 
 export {
   createBattle,

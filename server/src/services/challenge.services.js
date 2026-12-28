@@ -47,11 +47,11 @@ const checkChallengeCompletion = async (
       participationId: updateStatusToCompleted._id,
     };
   }
-    
-      return {
-        completed: false,
-        reason: "dealine is exceded",
-      };
+
+  return {
+    completed: false,
+    reason: "dealine is exceded",
+  };
 };
 
 export { checkChallengeCompletion };

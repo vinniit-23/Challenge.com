@@ -1,5 +1,10 @@
 import mongoose, { Schema } from "mongoose";
-import { TypeEnum, availableType,Challenge_QuestStatusEnum,availableChallenge_QuestSTatusEnum } from "../utils/constants.js";
+import {
+  TypeEnum,
+  availableType,
+  Challenge_QuestStatusEnum,
+  availableChallenge_QuestSTatusEnum,
+} from "../utils/constants.js";
 
 const questSchmea = new Schema(
   {
@@ -46,7 +51,6 @@ const questSchmea = new Schema(
       trim: true,
     },
 
-
     /**
      *    // this will determine whether streak of this challenge should count on global streak or not
     // notCountOnGlobalStreak: {
@@ -61,7 +65,6 @@ const questSchmea = new Schema(
     //   default: false,
     // },
      */
-
   },
   {
     timestamps: true,

@@ -230,7 +230,7 @@ const forgetPassword = asyncHandler(async (req, res) => {
 });
 
 const resetPassword = asyncHandler(async (req, res) => {
-  const {resetToken} = req.params;
+  const { resetToken } = req.params;
   const { newPassword, confirmPassword } = req.body;
 
   if (!resetToken) {

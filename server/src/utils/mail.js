@@ -32,7 +32,7 @@ const sendEmail = async ({ email, subject, mailgenContent }) => {
   };
 
   try {
-   await transporter.sendMail(sendMailOptions);
+    await transporter.sendMail(sendMailOptions);
   } catch (err) {
     throw new ApiError(500, "Something went wrong during sending mail time ");
   }
