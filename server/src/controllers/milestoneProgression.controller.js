@@ -178,7 +178,7 @@ const completeMilestone = async (req, res) => {
       }
 
       let quest = null;
-
+      let questParticipation = null;
       if (challenge.quest) {
         quest = await questModel.findById(challenge.quest).session(session);
 
@@ -187,7 +187,7 @@ const completeMilestone = async (req, res) => {
         }
 
         // Validate QuestParticipation here.
-        const questParticipation = await questParticipationModel
+        questParticipation = await questParticipationModel
           .findOne({
             questId: quest?._id,
             user: userId,
@@ -260,6 +260,39 @@ const completeMilestone = async (req, res) => {
           404,
           "mileStone not found, unable to update mileStone",
         );
+      }
+
+      // changing challenge status to progress
+      if (challengeParticipation.status === StatusEnum.PENDING) {
+        await challengeParticipationModel.findOneAndUpdate(
+          {
+            _id: challengeParticipation?._id,
+            status: StatusEnum.PENDING,
+          },
+          {
+            status: StatusEnum.PROGRESS,
+          },
+          {
+            session,
+            new: true,
+          },
+        );
+      }
+
+      // changing quest status to progress
+      if (questParticipation) {
+        if (questParticipation.status === StatusEnum.PENDING) {
+          await questParticipationModel.findOneAndUpdate(
+            {
+              _id: questParticipation?._id,
+              status: StatusEnum.PENDING,
+            },
+            {
+              status: StatusEnum.PROGRESS,
+            },
+            { session, new: true },
+          );
+        }
       }
 
       const updateCompletedMilestone =
