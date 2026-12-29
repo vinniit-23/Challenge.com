@@ -30,8 +30,8 @@ const availableStatus = Object.values(StatusEnum);
 const MileStoneStatusEnum = {
   COMPLETED: "completed",
   PENDING: "pending",
-  PROGRESS: "progress",
-  MISSED: "missed",
+  // PROGRESS: "progress",
+  // MISSED: "missed",
 };
 const availableMileStoneStatus = Object.values(MileStoneStatusEnum);
 

@@ -13,10 +13,6 @@ import challengeModel from "../models/challenges.model.js";
 import questModel from "../models/quests.model.js";
 import challengeParticipationModel from "../models/challengeParticipations.model.js";
 import questParticipationModel from "../models/questParticipations.model.js";
-import {
-  checkUserChallengeCompletion,
-  checkUserMilestoneCompletion,
-} from "../utils/checker.js";
 
 const updateMilestone = asyncHandler(async (req, res) => {
   const { challengeId } = req.params;
@@ -248,7 +244,7 @@ const completeMilestone = async (req, res) => {
             milestoneId: new mongoose.Types.ObjectId(milestoneId),
             participationId: challengeParticipation?._id,
             status: {
-              $in: [MileStoneStatusEnum.PENDING, MileStoneStatusEnum.PROGRESS],
+              $in: [MileStoneStatusEnum.PENDING],
             },
           },
           {

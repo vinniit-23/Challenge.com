@@ -2,86 +2,117 @@ import ApiResponse from "../utils/api-response.js";
 import ApiError from "../utils/api-error.js";
 import asyncHandler from "../utils/asyncHandler.js";
 import challengeParticipationModel from "../models/challengeParticipations.model.js";
+import challengeModel from "../models/challenges.model.js";
+import milestoneModel from "../models/milestones.model.js";
+import milestoneProgressionsModel from "../models/milestoneProgression.model.js";
 import mongoose from "mongoose";
 import { StatusEnum, InvitationEnum } from "../utils/constants.js";
 
-// const inviteUserToChallenge = asyncHandler(async (req, res) => {});
-// const joinChallenge = asyncHandler(async (req, res) => {});
 
-/**
- * Scenario:- Suppose there is a quest which have 3,4 challenges so for that quest there is quest participation document which have _id now as those challenges are part of quest so those challenges participation should have the same _id as quest participation has. which means the quest challenge should have _id:questParticipation.
- *
- * now this can be achive while checking is we are getting quest id from the frontend
- */
-const createParticipation = asyncHandler(async (req, res) => {
-  const {
-    questId = null,
-    status = StatusEnum.PENDING,
-    invitedBy,
-    invitationStatus = InvitationEnum.ACCEPTED,
-    joinedAt,
-  } = req.body;
+const createChallengeParticipation = async (req, res) => {
+  const session = await mongoose.startSession();
 
   const { challengeId } = req.params;
+  const userId = req.user?._id;
 
-  const participant = await participationModel.findOne({
-    challengeId: challengeId,
-    questId: questId,
-    user: new mongoose.Types.ObjectId(req.user._id),
-  });
+  try {
+    /**
+     * Logic:-
+     * get session instance and challengeId and userId
+     * Check challengeId is right or not
+     * get check challenge present in database or not
+     * check if ChallengeParticipation already exists or not
+     * get all the milestones of the challenge and check if challenge milestone are empty or not
+     * if challenges are empty through error "milestone not found"
+     * start transaction
+     * create ChallengeParticipation
+     * create milestoneProgressionDocumentToInsert{
+     * using milestones array putt all the data required in milestone Progression document creation and in participation field add challengeParticipation._id
+     * }
+     * using milestoneProgressionDocumentToInsert create milestone progression document
+     * return challengeParticipation and milestoneParticipation
+     */
 
-  if (participant) {
-    throw new ApiError(400, "User is already joined");
+    if (mongoose.isValidObjectId(challengeId)) {
+      throw new ApiError(401, "challengeid is wrong");
+    }
+
+    const challenge = await challengeModel.findById(
+      new mongoose.Types.ObjectId(challengeId),
+    );
+    if (!challenge) {
+      throw new ApiError(404, "challenge not found");
+    }
+
+    const challengeParticipation = await challengeParticipationModel.findOne({
+      challengeId: challenge?._id,
+      user: new mongoose.Types.ObjectId(userId),
+    });
+    if (challengeParticipation) {
+      throw new ApiError(403, "user is already participant of the challenge");
+    }
+
+    const milestones = await milestoneModel.find({
+      challengeId: challenge?._id,
+    });
+
+    if (milestones.length === 0) {
+      throw new ApiError(404, "milestones not found");
+    }
+
+    const result = await session.withTransaction(async () => {
+      const [challengeParticipation] = await challengeParticipationModel.create(
+        [
+          {
+            challengeId: challenge?._id,
+            user: userId,
+            status: StatusEnum.PENDING,
+            joinedAt: new Date(),
+          },
+        ],
+        { session },
+      );
+
+      const milestoneProgressionDocumentToInsert = milestones.map(
+        (milestone) => {
+          return {
+            participationId: challengeParticipation?._id,
+            status: MileStoneStatusEnum.PENDING,
+            milestoneId: milestone?._id,
+          };
+        },
+      );
+
+      const milestoneParticipation =
+        await milestoneProgressionsModel.insertMany(
+          milestoneProgressionDocumentToInsert,
+          { session },
+        );
+
+      return {
+        challengeParticipation,
+        milestoneParticipation,
+      };
+    });
+
+    return res
+      .status(201)
+      .json(new ApiResponse(201, result, "user joined successfully"));
+  } catch (error) {
+    if (error instanceof ApiError) {
+      throw error;
+    }
+
+    console.error(error);
+
+    throw new ApiError(
+      500,
+      `Failed to create related documents, all rolled back: ${error.message}`,
+    );
+  } finally {
+    await session.endSession();
   }
-
-  const participation = await participationModel.create({
-    challengeId: challengeId,
-    questId: questId,
-    user: new mongoose.Types.ObjectId(req.user._id),
-    status: status,
-    invitedBy: invitedBy,
-    invitationStatus: invitationStatus,
-    joinedAt: joinedAt,
-  });
-
-  if (!participation) {
-    throw new ApiError(400, "user is not able to join");
-  }
-
-  return res
-    .status(201)
-    .json(new ApiResponse(201, participation, "user joined successfully"));
-});
-
-// How can i get all the participation like i have onModel and modelId and i am using aggregation so for using lookup i need "from" which is stored in onModel so how i am going to get onModel?
-// const getMyParticipations = asyncHandler(async (req, res) => {
-//   const userParticipation = await participationModel.aggregate([
-//     {
-//       $match: {
-//         user: new mongoose.Types.ObjectId(req.user?._id),
-//       },
-//     },
-//     {
-//       $lookup: {
-//         from: "",
-//       },
-//     },
-//   ]);
-
-//   if (!userParticipation) {
-//     throw new ApiError(404, "participations now found");
-//   }
-
-//   return res
-//     .status(200)
-//     .json(
-//       new ApiResponse(
-//         200,
-//         userParticipation,
-//         "User participation fetched successfully",
-//       ),
-//     );
-// });
+};
 
 // i have to check for this controller, i am not sure about this
 const getParticipationById = asyncHandler(async (req, res) => {
@@ -91,9 +122,9 @@ const getParticipationById = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Participation id required");
   }
 
-  const participant = await participationModel
+  const participant = await challengeParticipationModel
     .findById(participationId)
-    .populate();
+    .populate("user");
 
   if (!participant) {
     throw new ApiError(400, "Participant not found");
@@ -106,180 +137,6 @@ const getParticipationById = asyncHandler(async (req, res) => {
     );
 });
 
-// mostly this will be cancel the participation
-/**
-const failedParticipation = asyncHandler(async (req, res) => {
-  const { modelId } = req.params;
-  const { onModel } = req.body;
-
-  if (!modelId || !onModel) {
-    throw new ApiError(400, "modelId and onModel are requuired is missing");
-  }
-
-  const participant = await participationModel.findOne({
-    onModel: onModel,
-    modelId: modelId,
-    user: new mongoose.Types.ObjectId(req.user._id),
-  });
-
-  if (!participant) {
-    throw new ApiError(404, "participant not found");
-  }
-  /**
-   *
-   * Here i will be checking if all the milestone are completed or not?
-   *
- *   if (!isAllMilestone) {
-    throw new ApiError(404, "participant has not completed all the milestone or challenge in the challenge and quest respectfully");
-  }
-
-
-  const updateStatusToFailed = await participationModel.findOneAndUpdate(
-    {
-      onModel: onModel,
-      modelId: modelId,
-      user: new mongoose.Types.ObjectId(req.user._id),
-    },
-    {
-      status: StatusEnum.FAILED,
-    },
-    {
-      new: true,
-    },
-  );
-
-  if (!updateStatusToFailed) {
-    throw new ApiError(404, "participant not updated");
-  }
-
-  return res
-    .status(200)
-    .json(
-      new ApiResponse(
-        204,
-        updateStatusToFailed,
-        "participation updated successfully",
-      ),
-    );
-});
-// same thing i am not sure about this controller as well
-const completeParticipation = asyncHandler(async (req, res) => {
-  const { modelId } = req.params;
-  const { onModel } = req.body;
-
-  if (!modelId || !onModel) {
-    throw new ApiError(400, "modelId and onModel are requuired is missing");
-  }
-
-  const participant = await participationModel.findOne({
-    onModel: onModel,
-    modelId: modelId,
-    user: new mongoose.Types.ObjectId(req.user._id),
-  });
-
-  if (!participant) {
-    throw new ApiError(404, "participant not found");
-  }
-  /**
-   *
-   * Here i will be checking if all the milestone are completed or not?
-   *
- *   if (!isAllMilestone) {
-    throw new ApiError(404, "participant has not completed all the milestone or challenge in the challenge and quest respectfully");
-  }
-
-
-  const updateStatusToCompleted = await participationModel.findOneAndUpdate(
-    {
-      onModel: onModel,
-      modelId: modelId,
-      user: new mongoose.Types.ObjectId(req.user._id),
-    },
-    {
-      status: StatusEnum.COMPLETED,
-    },
-    {
-      new: true,
-    },
-  );
-
-  if (!updateStatusToCompleted) {
-    throw new ApiError(404, "participant not updated");
-  }
-
-  return res
-    .status(200)
-    .json(
-      new ApiResponse(
-        204,
-        updateStatusToCompleted,
-        "participation updated successfully",
-      ),
-    );
-});
-// this will give all the participation in the challenge and quest
-const getParticipants = asyncHandler(async (req, res) => {});
-// remove user from the challenge or quest
-const removeParticipation = asyncHandler(async (req, res) => {});
-
-//Drop the challenge/quest
-
-
-// update status of the participation,
-/**
- * When User will complete anyone mileStone then its status will be changed to the progress
-
-const progressUpdationPartcipation = asyncHandler(async (req, res) => {
-  const { modelId } = req.params;
-  const { onModel } = req.body;
-
-  if (!modelId || !onModel) {
-    throw new ApiError(400, "modelId and onModel are requuired is missing");
-  }
-
-  const participant = await participationModel.findOne({
-    onModel: onModel,
-    modelId: modelId,
-    user: new mongoose.Types.ObjectId(req.user._id),
-  });
-
-  if (!participant) {
-    throw new ApiError(404, "participant not found");
-  }
-
-  // Here I have to check whether user have completed any one milestone or not
-
-  const updateStatusToProgress = await participationModel.findOneAndUpdate(
-    {
-      onModel: onModel,
-      modelId: modelId,
-      user: new mongoose.Types.ObjectId(req.user._id),
-    },
-    {
-      status: StatusEnum.PROGRESS,
-    },
-    {
-      new: true,
-    },
-  );
-
-  if (!updateStatusToProgress) {
-    throw new ApiError(404, "participant not updated");
-  }
-
-  return res
-    .status(200)
-    .json(
-      new ApiResponse(
-        204,
-        updateStatusToProgress,
-        "participation updated successfully",
-      ),
-    );
-});
-
-*/
-
 const dropParticipantion = asyncHandler(async (req, res) => {
   const { challengeId } = req.params;
 
@@ -287,12 +144,12 @@ const dropParticipantion = asyncHandler(async (req, res) => {
     throw new ApiError(400, "challengeId is missing");
   }
 
-  const participant = await participationModel.findOne({
+  const challengeParticipant = await challengeParticipationModel.findOne({
     challengeId: challengeId,
-    user: new mongoose.Types.ObjectId(req.user._id),
+    user: new mongoose.Types.ObjectId(req?.user?._id),
   });
 
-  if (!participant) {
+  if (!challengeParticipant) {
     throw new ApiError(404, "participant not found");
   }
 
@@ -300,6 +157,7 @@ const dropParticipantion = asyncHandler(async (req, res) => {
     {
       challengeId: challengeId,
       user: new mongoose.Types.ObjectId(req.user._id),
+      StatusEnum: { $in: [StatusEnum.PENDING, StatusEnum.PROGRESS] },
     },
     {
       status: StatusEnum.DROPPED,
@@ -378,12 +236,9 @@ const getUserCompletedChallenges = asyncHandler(async (req, res) => {
 });
 
 export {
-  createParticipation,
+  createChallengeParticipation,
   getParticipationById,
-  failedParticipation,
-  getParticipants,
   dropParticipantion,
-  progressUpdationPartcipation,
   getUserJoinedChallenges,
   getUserCompletedChallenges,
 };

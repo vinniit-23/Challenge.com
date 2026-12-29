@@ -17,6 +17,32 @@ const createQuestParticipation = async (req, res) => {
   const userId = req.user?._id;
 
   try {
+    /**
+     * Logic:-
+     * get session instance and questId and userId
+     * Check questid is right or not
+     * get check quest present in database or not
+     * check if questParticipation already exists or not
+     * get all the challenges of the quest and check if quest challenges are empty or not
+     * if challenges are empty through error "Challenges not found"
+     * check for milestones in the challenge.
+     * if milestones are empty then throw error "milestone not found "
+     * start transaction
+     * create questParticipation
+     * create challengeParticipationDocumentToInsert{
+     * Putt all the data using challenges and map function
+     * }
+     * using challengeParticipationDocumentToInsert create challenge participation
+     * create milestoneProgressionDocumentToInsert{
+     * using milestones array putt all the data required in milestone Progression document creation and in participation field using challengeParticipation document and logic where milestone.challengeId === participation.challengeId
+     * }
+     * using milestoneProgressionDocumentToInsert create milestone progression document
+     * return questparticipation,challengeParticipation and milestoneParticipation
+     */
+    if (!mongoose.isValidObjectId(questId)) {
+      throw new ApiError(401, "QuestId is wrong");
+    }
+
     const quest = await questModel.findById(
       new mongoose.Types.ObjectId(questId),
     );
@@ -38,19 +64,10 @@ const createQuestParticipation = async (req, res) => {
     if (challenges.length === 0) {
       throw new ApiError(404, "Challenges not found");
     }
-    const challengeParticipationDocumentToInsert = challenges.map((id) => {
-      return {
-        challengeId: new mongoose.Types.ObjectId(id),
-        status: StatusEnum.PENDING,
-        joinedAt: new Date(),
-        user: new mongoose.Types.ObjectId(userId),
-      };
-    });
 
     const milestones = await milestoneModel.find({
       challengeId: { $in: challenges },
     });
-
     if (milestones.length === 0) {
       throw new ApiError(404, "milestones not found");
     }
@@ -97,6 +114,15 @@ const createQuestParticipation = async (req, res) => {
       );
     */
 
+      const challengeParticipationDocumentToInsert = challenges.map((id) => {
+        return {
+          challengeId: new mongoose.Types.ObjectId(id),
+          status: StatusEnum.PENDING,
+          joinedAt: new Date(),
+          user: new mongoose.Types.ObjectId(userId),
+        };
+      });
+
       const challengeParticipation =
         await challengeParticipationModel.insertMany(
           challengeParticipationDocumentToInsert,
@@ -117,6 +143,12 @@ const createQuestParticipation = async (req, res) => {
         },
       );
 
+      const milestoneParticipation =
+        await milestoneProgressionsModel.insertMany(
+          milestoneProgressionDocumentToInsert,
+          { session },
+        );
+
       /**  const milestoneParticipation = await promise.all(
      * milestones.map(async (milestone) => {
         return await milestoneProgressionsModel.create(
@@ -135,12 +167,6 @@ const createQuestParticipation = async (req, res) => {
         );
       })); 
       */
-
-      const milestoneParticipation =
-        await milestoneProgressionsModel.insertMany(
-          milestoneProgressionDocumentToInsert,
-          { session },
-        );
 
       return {
         questParticipation,
