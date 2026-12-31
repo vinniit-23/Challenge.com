@@ -8,7 +8,6 @@ import milestoneProgressionsModel from "../models/milestoneProgression.model.js"
 import mongoose from "mongoose";
 import { StatusEnum, InvitationEnum } from "../utils/constants.js";
 
-
 const createChallengeParticipation = async (req, res) => {
   const session = await mongoose.startSession();
 
@@ -153,19 +152,20 @@ const dropParticipantion = asyncHandler(async (req, res) => {
     throw new ApiError(404, "participant not found");
   }
 
-  const droppedparticipantion = await participationModel.findOneAndUpdate(
-    {
-      challengeId: challengeId,
-      user: new mongoose.Types.ObjectId(req.user._id),
-      StatusEnum: { $in: [StatusEnum.PENDING, StatusEnum.PROGRESS] },
-    },
-    {
-      status: StatusEnum.DROPPED,
-    },
-    {
-      new: true,
-    },
-  );
+  const droppedparticipantion =
+    await challengeParticiationModel.findOneAndUpdate(
+      {
+        challengeId: challengeId,
+        user: new mongoose.Types.ObjectId(req.user._id),
+        status: { $in: [StatusEnum.PENDING, StatusEnum.PROGRESS] },
+      },
+      {
+        status: StatusEnum.DROPPED,
+      },
+      {
+        new: true,
+      },
+    );
 
   if (!droppedparticipantion) {
     throw new ApiError(404, "participant not updated");

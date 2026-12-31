@@ -26,7 +26,7 @@ const challengeParticipationSchema = new Schema(
     },
 
     totalMilestones: { type: Number, default: 0 },
-    
+
     completedMilestones: { type: Number, default: 0 },
 
     joinedAt: { type: Date },
