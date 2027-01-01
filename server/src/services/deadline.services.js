@@ -37,6 +37,7 @@ const challengeDeadlineCheckAndStatusUpdation = async () => {
   const now = new Date();
   try {
     await session.withTransaction(async () => {
+      //deadline happened challenges
       const challenges = await challengeModel
         .distinct("_id", {
           deadline: { $lte: now },
@@ -56,6 +57,20 @@ const challengeDeadlineCheckAndStatusUpdation = async () => {
         },
         { session },
       );
+
+      const affectedChallengeParticipation = await challengeParticipationModel
+        .find(
+          {
+            challengeId: { $in: challenges },
+            status: { $in: [StatusEnum.PENDING, StatusEnum.PROGRESS] },
+          },
+          {
+            user: 1,
+            challengeId: 1,
+            _id: 1,
+          },
+        )
+        .session(session);
 
       await challengeParticipationModel.updateMany(
         {
@@ -106,6 +121,20 @@ const questDeadlineCheckAndStatusUpdation = async () => {
           session,
         },
       );
+
+      const affectedChallengeParticipation = await questParticipationModel
+        .find(
+          {
+            questId: { $in: challenges },
+            status: { $in: [StatusEnum.PENDING, StatusEnum.PROGRESS] },
+          },
+          {
+            user: 1,
+            questId: 1,
+            _id: 1,
+          },
+        )
+        .session(session);
 
       await questParticipationModel.updateMany(
         {
